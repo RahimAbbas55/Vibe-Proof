@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft, CircleCheck, Sparkles } from "lucide-react";
 import { FindingCard } from "@/components/finding-card";
 import { SEVERITY_STYLE } from "@/lib/severity";
 import { PaywallCard } from "@/components/paywall-card";
+import { fulfillCheckoutSessionById } from "@/lib/billing";
+import { canViewFullReport, getViewer } from "@/lib/entitlements";
 import { getScanRow, toReport, type ScanReport } from "@/lib/scans";
 import { SEVERITIES, type Grade } from "@/lib/scanner/types";
 
@@ -58,17 +60,40 @@ function ScoreRing({ score, grade }: { score: number; grade: Grade }) {
   );
 }
 
-async function Report({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const row = await getScanRow(id);
+async function Report({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const sessionId = typeof query.session_id === "string" ? query.session_id : null;
+
+  // Back from Stripe: fulfil now in case the webhook hasn't arrived yet. Idempotent.
+  if (sessionId) {
+    await fulfillCheckoutSessionById(sessionId).catch((err) => console.error("checkout fallback failed", err));
+  }
+
+  const [row, viewer] = await Promise.all([getScanRow(id), getViewer()]);
   if (!row) notFound();
 
-  // Phase 4 replaces this with a real entitlement check (bought report or Pro).
-  const report = toReport(row, false);
+  const report = toReport(row, canViewFullReport(row, viewer));
   const locked = report.findings.filter((f) => f.locked);
 
   return (
     <div className="space-y-8">
+      {sessionId && report.unlocked && (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+          <CircleCheck className="size-4" aria-hidden />
+          Payment received. {viewer?.isPro ? "You're on Pro: every report is unlocked." : "Your full report is unlocked below."}
+        </div>
+      )}
+      {sessionId && !report.unlocked && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          We&apos;re confirming your payment with Stripe. Refresh in a few seconds.
+        </div>
+      )}
       {report.isDemo && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
           <Sparkles className="size-4" aria-hidden />
@@ -129,7 +154,7 @@ function ReportSkeleton() {
   );
 }
 
-export default function ScanPage({ params }: PageProps<"/scan/[id]">) {
+export default function ScanPage({ params, searchParams }: PageProps<"/scan/[id]">) {
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10">
       <Link href="/" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
@@ -137,7 +162,7 @@ export default function ScanPage({ params }: PageProps<"/scan/[id]">) {
         Scan another app
       </Link>
       <Suspense fallback={<ReportSkeleton />}>
-        <Report params={params} />
+        <Report params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
