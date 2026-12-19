@@ -1,0 +1,142 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Sparkles } from "lucide-react";
+import { FindingCard, SEVERITY_STYLE } from "@/components/finding-card";
+import { PaywallCard } from "@/components/paywall-card";
+import { getScanRow, toReport, type ScanReport } from "@/lib/scans";
+import { SEVERITIES, type Grade } from "@/lib/scanner/types";
+
+export const metadata: Metadata = {
+  title: "Security report",
+  robots: { index: false },
+};
+
+const GRADE_COLOR: Record<Grade, string> = {
+  A: "text-emerald-400",
+  B: "text-emerald-400",
+  C: "text-amber-400",
+  D: "text-orange-400",
+  F: "text-red-400",
+};
+
+function headline(report: ScanReport): string {
+  const { critical, high, medium } = report.counts;
+  if (critical > 0) return `${critical} critical ${critical === 1 ? "issue" : "issues"}: secrets anyone can copy`;
+  if (high > 0) return `${high} serious ${high === 1 ? "issue" : "issues"} to fix`;
+  if (medium > 0) return "No leaked secrets, but some defences are missing";
+  return "Looking good: nothing serious found";
+}
+
+function ScoreRing({ score, grade }: { score: number; grade: Grade }) {
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  return (
+    <div className="relative size-36 shrink-0">
+      <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
+        <circle cx="60" cy="60" r={radius} fill="none" strokeWidth="10" className="stroke-muted" />
+        <circle
+          cx="60"
+          cy="60"
+          r={radius}
+          fill="none"
+          strokeWidth="10"
+          strokeLinecap="round"
+          stroke="currentColor"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - score / 100)}
+          className={GRADE_COLOR[grade]}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-4xl font-semibold tabular-nums">{score}</span>
+        <span className={`text-sm font-medium ${GRADE_COLOR[grade]}`}>Grade {grade}</span>
+      </div>
+    </div>
+  );
+}
+
+async function Report({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const row = await getScanRow(id);
+  if (!row) notFound();
+
+  // Phase 4 replaces this with a real entitlement check (bought report or Pro).
+  const report = toReport(row, false);
+  const locked = report.findings.filter((f) => f.locked);
+
+  return (
+    <div className="space-y-8">
+      {report.isDemo && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          <Sparkles className="size-4" aria-hidden />
+          This is a sample report for a deliberately insecure demo app. All its keys are fake.
+          <Link href="/" className="font-medium underline underline-offset-4">
+            Scan your own app
+          </Link>
+        </div>
+      )}
+
+      <section className="flex flex-col gap-6 rounded-xl border border-border/60 bg-card/40 p-6 sm:flex-row sm:items-center">
+        <ScoreRing score={report.score} grade={report.grade} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm text-muted-foreground">{report.url}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance">{headline(report)}</h1>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            {SEVERITIES.filter((s) => s !== "info").map((s) => (
+              <span key={s} className="flex items-center gap-1.5">
+                <span className={`size-2 rounded-full ${SEVERITY_STYLE[s].dot}`} aria-hidden />
+                <span className="tabular-nums">{report.counts[s]}</span>
+                <span className="text-muted-foreground">{SEVERITY_STYLE[s].label.toLowerCase()}</span>
+              </span>
+            ))}
+          </div>
+          {report.stack.length > 0 && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Detected: {report.stack.join(" · ")} · {report.stats.scriptsScanned} scripts scanned in{" "}
+              {(report.durationMs / 1000).toFixed(1)}s
+            </p>
+          )}
+        </div>
+      </section>
+
+      {!report.unlocked && locked.length > 0 && (
+        <PaywallCard scanId={report.id} lockedCount={locked.length} criticalCount={report.counts.critical} />
+      )}
+
+      <section aria-labelledby="findings-heading" className="space-y-3">
+        <h2 id="findings-heading" className="text-lg font-semibold">
+          {report.findings.length} {report.findings.length === 1 ? "finding" : "findings"}
+        </h2>
+        {report.findings.map((finding) => (
+          <FindingCard key={finding.id} finding={finding} />
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading report">
+      <div className="h-44 animate-pulse rounded-xl bg-muted/40" />
+      <div className="h-32 animate-pulse rounded-xl bg-muted/40" />
+      <div className="h-24 animate-pulse rounded-xl bg-muted/40" />
+    </div>
+  );
+}
+
+export default function ScanPage({ params }: PageProps<"/scan/[id]">) {
+  return (
+    <main className="mx-auto w-full max-w-3xl px-5 py-10">
+      <Link href="/" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden />
+        Scan another app
+      </Link>
+      <Suspense fallback={<ReportSkeleton />}>
+        <Report params={params} />
+      </Suspense>
+    </main>
+  );
+}
