@@ -8,6 +8,8 @@ export interface Viewer {
   email: string | null;
   isPro: boolean;
   currentPeriodEnd: string | null;
+  /** Set when a Pro subscription has been cancelled and will end on this date. */
+  cancelAt: string | null;
   hasBillingAccount: boolean;
 }
 
@@ -22,6 +24,7 @@ export async function getViewer(): Promise<Viewer | null> {
     email: user.email,
     isPro: profile?.plan === "pro" && notExpired,
     currentPeriodEnd: profile?.current_period_end ?? null,
+    cancelAt: profile?.cancel_at ?? null,
     hasBillingAccount: !!profile?.stripe_customer_id,
   };
 }
