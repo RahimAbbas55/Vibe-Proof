@@ -1,11 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authenticate, type AuthState } from "@/app/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordStrength } from "@/components/password-strength";
 
 export function LoginForm() {
   const searchParams = useSearchParams();
@@ -14,6 +16,7 @@ export function LoginForm() {
   const [mode, setMode] = useState<"signin" | "signup">(buying ? "signup" : "signin");
   // Controlled, so the email survives React's form reset after a failed attempt.
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [state, formAction, pending] = useActionState<AuthState, FormData>(authenticate, undefined);
 
   useEffect(() => {
@@ -54,18 +57,32 @@ export function LoginForm() {
           />
         </div>
         <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium">
-            Password
-          </label>
+          <div className="mb-1 flex items-baseline justify-between">
+            <label htmlFor="password" className="block text-sm font-medium">
+              Password
+            </label>
+            {mode === "signin" && (
+              <Link
+                href="/forgot-password"
+                className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Forgot password?
+              </Link>
+            )}
+          </div>
           <Input
             id="password"
             name="password"
             type="password"
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            minLength={8}
+            minLength={mode === "signup" ? 8 : undefined}
+            maxLength={72}
             required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             className="h-10"
           />
+          {mode === "signup" && <PasswordStrength password={password} email={email} />}
         </div>
 
         {state && "error" in state && (
