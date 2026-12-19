@@ -15,6 +15,7 @@ const dateFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "short
 async function AccountContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
   const sessionId = typeof query.session_id === "string" ? query.session_id : null;
+  const passwordUpdated = query.password === "updated";
   if (sessionId) {
     await fulfillCheckoutSessionById(sessionId).catch((err) => console.error("checkout fallback failed", err));
   }
@@ -25,6 +26,13 @@ async function AccountContent({ searchParams }: { searchParams: Promise<Record<s
 
   return (
     <div className="space-y-8">
+      {passwordUpdated && (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+          <CircleCheck className="size-4" aria-hidden />
+          Your password has been updated.
+        </div>
+      )}
+
       {sessionId && viewer.isPro && (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
           <CircleCheck className="size-4" aria-hidden />
@@ -41,11 +49,18 @@ async function AccountContent({ searchParams }: { searchParams: Promise<Record<s
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {viewer.isPro
-                ? `Unlimited scans and every report unlocked${
-                    viewer.currentPeriodEnd ? `. Renews ${dateFormat.format(new Date(viewer.currentPeriodEnd))}` : ""
-                  }.`
+                ? viewer.cancelAt
+                  ? "Unlimited scans and every report unlocked until your plan ends."
+                  : `Unlimited scans and every report unlocked${
+                      viewer.currentPeriodEnd ? `. Renews ${dateFormat.format(new Date(viewer.currentPeriodEnd))}` : ""
+                    }.`
                 : "Free scans, with fixes unlocked per report or with Pro."}
             </p>
+            {viewer.isPro && viewer.cancelAt && (
+              <p className="mt-3 inline-flex rounded-md border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-200">
+                Cancelled · Pro ends {dateFormat.format(new Date(viewer.cancelAt))}. Renew any time from Manage billing.
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             {viewer.hasBillingAccount && (
