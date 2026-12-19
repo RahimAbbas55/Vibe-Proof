@@ -6,7 +6,7 @@ import type { Finding, FindingCategory, Grade, ScanResult, Severity, SeverityCou
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /** Database row shape of public.scans. */
-interface ScanRow {
+export interface ScanRow {
   id: string;
   user_id: string | null;
   requested_url: string;
@@ -22,6 +22,7 @@ interface ScanRow {
   duration_ms: number;
   is_demo: boolean;
   unlocked_at: string | null;
+  unlocked_by: string | null;
   created_at: string;
 }
 
@@ -64,6 +65,10 @@ export interface ScanReport {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID.test(value);
+}
 
 /** Salted SHA-256 of an IP address. We never store raw IPs. */
 export function hashIp(ip: string): string {
@@ -118,6 +123,53 @@ export async function getScanRow(id: string): Promise<ScanRow | null> {
   const { data, error } = await supabaseAdmin().from("scans").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error(`Failed to load scan: ${error.message}`);
   return (data as ScanRow | null) ?? null;
+}
+
+/**
+ * Marks a single report as bought. Idempotent: a webhook retry or the
+ * success-page fallback running after the webhook changes nothing.
+ */
+export async function markScanUnlocked(scanId: string, userId: string | null, checkoutSessionId: string): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("scans")
+    .update({
+      unlocked_at: new Date().toISOString(),
+      unlocked_by: userId,
+      stripe_checkout_session_id: checkoutSessionId,
+    })
+    .eq("id", scanId)
+    .is("unlocked_at", null);
+  if (error) throw new Error(`Failed to unlock scan: ${error.message}`);
+}
+
+export interface ScanSummary {
+  id: string;
+  hostname: string;
+  score: number;
+  grade: Grade;
+  isDemo: boolean;
+  unlocked: boolean;
+  createdAt: string;
+}
+
+/** The user's recent scans: ones they ran or bought. */
+export async function listUserScans(userId: string, limit = 20): Promise<ScanSummary[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("scans")
+    .select("id, hostname, score, grade, is_demo, unlocked_at, created_at")
+    .or(`user_id.eq.${userId},unlocked_by.eq.${userId}`)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`Failed to list scans: ${error.message}`);
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    hostname: r.hostname as string,
+    score: r.score as number,
+    grade: r.grade as Grade,
+    isDemo: r.is_demo as boolean,
+    unlocked: r.unlocked_at !== null,
+    createdAt: r.created_at as string,
+  }));
 }
 
 /**
