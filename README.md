@@ -32,6 +32,8 @@ Vibeproof scans a live web app for the mistakes AI-built apps make most often: l
 - **`POST /api/scan`** takes `{ "url": "..." }` or `{ "demo": true }`, validates the URL, applies a limit of 10 free scans per IP per hour (IPs are stored only as salted hashes), runs the scan, saves it and returns its id.
 - **Locked reports** (`src/lib/scans.ts`): the server builds the report sent to the browser. Until a report is unlocked, findings carry only their title, severity and description. Evidence, file locations and fix guides never leave the server, so the paywall can't be bypassed from DevTools. One low-severity finding is unlocked as a free sample.
 - **Payments** (`src/lib/billing.ts`, `src/app/api/checkout`, `src/app/api/stripe/webhook`): Stripe Checkout in `payment` mode for the $9 report and `subscription` mode for $19/month Pro. The webhook verifies Stripe's signature on the raw body, records each event id in `stripe_events` so retries are processed once, and unlocks the report or syncs the subscription. The success page also confirms the Checkout Session with Stripe, so the report unlocks even if the webhook is slow. Billing changes and cancellations go through the Stripe customer portal (`/api/portal`).
+- **Accounts** (`src/app/auth`): email and password via Supabase Auth. New passwords get a live strength meter and are checked on the server (`src/lib/password.ts`): at least 8 characters, not a common leaked password, not built from the email address. Forgotten passwords are reset by email: the link lands on `/auth/callback`, which signs the user in, then `/reset-password` sets the new one. The reset form never reveals whether an email has an account.
+- **Cancellation**: Pro users cancel in the Stripe customer portal. The webhook stores the end date (`profiles.cancel_at`), the account page shows "Cancelled · Pro ends …", and access continues until then.
 - **Access** (`src/lib/entitlements.ts`): a report's full findings are shown when that report was bought (for anyone with its link) or the viewer has an active Pro subscription (`active`, `trialing` or `past_due`).
 - **Demo app** (`/demo/leaky-app`): a deliberately insecure sample ("TaskPilot") behind the "Scan a sample app" button. Its keys are fake, derived at runtime from a per-deployment seed, so nothing secret-looking is committed.
 
@@ -50,7 +52,7 @@ Vibeproof scans a live web app for the mistakes AI-built apps make most often: l
 ```bash
 npm install
 cp .env.example .env.local   # then fill in the keys
-# Run supabase/migrations/0001_init.sql in the Supabase SQL editor
+# Run each file in supabase/migrations/ in order, in the Supabase SQL editor
 npm run dev
 ```
 
@@ -62,7 +64,7 @@ To test payments locally, forward Stripe's webhooks in a second terminal and put
 stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.payment_failed --forward-to localhost:3000/api/stripe/webhook
 ```
 
-Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC. In Supabase, turn off **Authentication → Email → Confirm email** so sign-up goes straight to checkout. In Stripe, save the **customer portal** settings once so Manage billing works.
+Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC. In Supabase, turn off **Authentication → Email → Confirm email** so sign-up goes straight to checkout. In Stripe, save the **customer portal** settings once so Manage billing works. For password reset links, add `<your app URL>/auth/callback` under Supabase **Authentication → URL Configuration → Redirect URLs**.
 
 ## Scripts
 
