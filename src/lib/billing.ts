@@ -14,12 +14,13 @@ export interface Profile {
   stripe_customer_id: string | null;
   subscription_status: string | null;
   current_period_end: string | null;
+  cancel_at: string | null;
 }
 
 export async function getProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabaseAdmin()
     .from("profiles")
-    .select("id, email, plan, stripe_customer_id, subscription_status, current_period_end")
+    .select("id, email, plan, stripe_customer_id, subscription_status, current_period_end, cancel_at")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load profile: ${error.message}`);
@@ -48,12 +49,16 @@ export async function syncSubscription(subscription: Stripe.Subscription): Promi
   const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
   const periodEnd = subscription.items.data[0]?.current_period_end;
   const active = ACTIVE_STATUSES.has(subscription.status);
+  // The portal can schedule a cancellation either way: a cancel_at date, or cancel_at_period_end.
+  const cancelAt = subscription.cancel_at ?? (subscription.cancel_at_period_end ? periodEnd : null);
+  const toIso = (seconds: number | null | undefined) => (seconds ? new Date(seconds * 1000).toISOString() : null);
 
   const update = {
     plan: active ? "pro" : "free",
     stripe_subscription_id: subscription.id,
     subscription_status: subscription.status,
-    current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
+    current_period_end: toIso(periodEnd),
+    cancel_at: active ? toIso(cancelAt) : null,
   };
 
   const admin = supabaseAdmin();
