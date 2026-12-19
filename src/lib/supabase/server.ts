@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { publicEnv } from "@/lib/env";
 
 /**
@@ -30,6 +31,9 @@ export async function supabaseServer() {
 
 /** The signed-in user's id and email, or null. Verifies the token with Supabase. */
 export async function getCurrentUser(): Promise<{ id: string; email: string | null } | null> {
+  // Supabase checks token expiry with Date.now(). Mark this as request-time work so
+  // Cache Components never tries to prerender or prefetch it.
+  await connection();
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
