@@ -18,3 +18,8 @@ export async function POST(request: NextRequest) {
   });
   return NextResponse.redirect(session.url, 303);
 }
+
+/** A reload or back-button visit lands here as GET: send it to the account page instead of an error. */
+export function GET(request: NextRequest) {
+  return NextResponse.redirect(`${request.nextUrl.origin}/account`, 303);
+}
