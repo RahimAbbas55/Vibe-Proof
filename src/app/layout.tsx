@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
+import { HeaderAuth } from "@/components/header-auth";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
@@ -30,6 +32,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/#pricing" className="hover:text-foreground">
                 Pricing
               </Link>
+              <Suspense fallback={<span className="w-12" aria-hidden />}>
+                <HeaderAuth />
+              </Suspense>
             </nav>
           </div>
         </header>
