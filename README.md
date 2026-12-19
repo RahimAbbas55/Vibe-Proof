@@ -33,6 +33,13 @@ Vibeproof scans a live web app for the mistakes AI-built apps make most often: l
 - **Locked reports** (`src/lib/scans.ts`): the server builds the report sent to the browser. Until a report is unlocked, findings carry only their title, severity and description. Evidence, file locations and fix guides never leave the server, so the paywall can't be bypassed from DevTools. One low-severity finding is unlocked as a free sample.
 - **Demo app** (`/demo/leaky-app`): a deliberately insecure sample ("TaskPilot") behind the "Scan a sample app" button. Its keys are fake, derived at runtime from a per-deployment seed, so nothing secret-looking is committed.
 
+## User journey
+
+1. **Home (`/`)**: one input, "Scan my app", plus "Scan a sample app" so a first-time visitor sees a real report in seconds without an app of their own. Below: what's checked, how it works and pricing.
+2. **Scanning**: a live checklist (loading page → reading bundles → looking for keys → headers → scoring) while the scan runs.
+3. **Report (`/scan/[id]`)**: score ring and grade, a one-line verdict, severity counts and the detected stack. Every finding shows its title, severity and plain-English risk; one low-severity finding is unlocked as a sample of the paid fix.
+4. **Paywall**: right under the score, sized to the problem ("Fix all 3 critical leaks before someone else finds them"), with a $9 one-off unlock and $19/month Pro.
+
 ## Run locally
 
 ```bash
