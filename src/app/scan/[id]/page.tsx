@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Sparkles } from "lucide-react";
-import { FindingCard, SEVERITY_STYLE } from "@/components/finding-card";
+import { FindingCard } from "@/components/finding-card";
+import { SEVERITY_STYLE } from "@/lib/severity";
 import { PaywallCard } from "@/components/paywall-card";
 import { getScanRow, toReport, type ScanReport } from "@/lib/scans";
 import { SEVERITIES, type Grade } from "@/lib/scanner/types";
@@ -94,8 +95,9 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
           </div>
           {report.stack.length > 0 && (
             <p className="mt-3 text-xs text-muted-foreground">
-              Detected: {report.stack.join(" · ")} · {report.stats.scriptsScanned} scripts scanned in{" "}
-              {(report.durationMs / 1000).toFixed(1)}s
+              Detected: {report.stack.join(" · ")} · {report.stats.scriptsScanned}{" "}
+              {report.stats.scriptsScanned === 1 ? "script" : "scripts"} scanned in{" "}
+              {report.durationMs < 1000 ? "under a second" : `${(report.durationMs / 1000).toFixed(1)}s`}
             </p>
           )}
         </div>
