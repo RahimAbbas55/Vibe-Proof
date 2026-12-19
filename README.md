@@ -26,11 +26,19 @@ Vibeproof scans a live web app for the mistakes AI-built apps make most often: l
 4. **Score it** (`score.ts`): 0–100 and a letter grade. Any leaked secret caps the score at 35 (F), so good headers can't hide a critical leak.
 5. **Fix guides** (`fixes.ts`): hand-written steps and a copy-paste prompt for Cursor, Lovable or Claude Code for every rule, tailored to the detected stack. This is the paid part of the report.
 
+## Data and API
+
+- **Database** (`supabase/migrations/0001_init.sql`): `profiles` (billing state, created automatically on sign-up), `scans` (full results) and `stripe_events` (webhook idempotency). RLS is on with no policies and grants are revoked from `anon` and `authenticated`, so only the server can read or write.
+- **`POST /api/scan`** takes `{ "url": "..." }` or `{ "demo": true }`, validates the URL, applies a limit of 10 free scans per IP per hour (IPs are stored only as salted hashes), runs the scan, saves it and returns its id.
+- **Locked reports** (`src/lib/scans.ts`): the server builds the report sent to the browser. Until a report is unlocked, findings carry only their title, severity and description. Evidence, file locations and fix guides never leave the server, so the paywall can't be bypassed from DevTools. One low-severity finding is unlocked as a free sample.
+- **Demo app** (`/demo/leaky-app`): a deliberately insecure sample ("TaskPilot") behind the "Scan a sample app" button. Its keys are fake, derived at runtime from a per-deployment seed, so nothing secret-looking is committed.
+
 ## Run locally
 
 ```bash
 npm install
 cp .env.example .env.local   # then fill in the keys
+# Run supabase/migrations/0001_init.sql in the Supabase SQL editor
 npm run dev
 ```
 
