@@ -31,6 +31,8 @@ Vibeproof scans a live web app for the mistakes AI-built apps make most often: l
 - **Database** (`supabase/migrations/0001_init.sql`): `profiles` (billing state, created automatically on sign-up), `scans` (full results) and `stripe_events` (webhook idempotency). RLS is on with no policies and grants are revoked from `anon` and `authenticated`, so only the server can read or write.
 - **`POST /api/scan`** takes `{ "url": "..." }` or `{ "demo": true }`, validates the URL, applies a limit of 10 free scans per IP per hour (IPs are stored only as salted hashes), runs the scan, saves it and returns its id.
 - **Locked reports** (`src/lib/scans.ts`): the server builds the report sent to the browser. Until a report is unlocked, findings carry only their title, severity and description. Evidence, file locations and fix guides never leave the server, so the paywall can't be bypassed from DevTools. One low-severity finding is unlocked as a free sample.
+- **Payments** (`src/lib/billing.ts`, `src/app/api/checkout`, `src/app/api/stripe/webhook`): Stripe Checkout in `payment` mode for the $9 report and `subscription` mode for $19/month Pro. The webhook verifies Stripe's signature on the raw body, records each event id in `stripe_events` so retries are processed once, and unlocks the report or syncs the subscription. The success page also confirms the Checkout Session with Stripe, so the report unlocks even if the webhook is slow. Billing changes and cancellations go through the Stripe customer portal (`/api/portal`).
+- **Access** (`src/lib/entitlements.ts`): a report's full findings are shown when that report was bought (for anyone with its link) or the viewer has an active Pro subscription (`active`, `trialing` or `past_due`).
 - **Demo app** (`/demo/leaky-app`): a deliberately insecure sample ("TaskPilot") behind the "Scan a sample app" button. Its keys are fake, derived at runtime from a per-deployment seed, so nothing secret-looking is committed.
 
 ## User journey
@@ -39,6 +41,9 @@ Vibeproof scans a live web app for the mistakes AI-built apps make most often: l
 2. **Scanning**: a live checklist (loading page → reading bundles → looking for keys → headers → scoring) while the scan runs.
 3. **Report (`/scan/[id]`)**: score ring and grade, a one-line verdict, severity counts and the detected stack. Every finding shows its title, severity and plain-English risk; one low-severity finding is unlocked as a sample of the paid fix.
 4. **Paywall**: right under the score, sized to the problem ("Fix all 3 critical leaks before someone else finds them"), with a $9 one-off unlock and $19/month Pro.
+5. **Sign up, then pay**: a buyer who isn't signed in creates an account (email and password) and goes straight on to Stripe Checkout, so the purchase stays tied to them on any device.
+6. **Unlocked report**: back from Stripe, every finding shows its evidence, a step-by-step fix for the detected stack and a copy-paste prompt for Cursor, Lovable or Bolt.
+7. **Account (`/account`)**: plan, renewal date, Manage billing, and every scan the user has run or unlocked.
 
 ## Run locally
 
@@ -50,6 +55,14 @@ npm run dev
 ```
 
 Open http://localhost:3000.
+
+To test payments locally, forward Stripe's webhooks in a second terminal and put the `whsec_…` secret it prints in `STRIPE_WEBHOOK_SECRET`:
+
+```bash
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.payment_failed --forward-to localhost:3000/api/stripe/webhook
+```
+
+Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC. In Supabase, turn off **Authentication → Email → Confirm email** so sign-up goes straight to checkout. In Stripe, save the **customer portal** settings once so Manage billing works.
 
 ## Scripts
 
