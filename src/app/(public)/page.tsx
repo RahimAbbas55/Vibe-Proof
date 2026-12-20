@@ -53,7 +53,7 @@ const PLANS = [
     price: "$19",
     cadence: "/month",
     blurb: "Every app you ship.",
-    features: ["Every report unlocked", "Unlimited scans", "Deep scan: which database tables anyone can read", "Cancel any time"],
+    features: ["Every report unlocked", "Unlimited scans (fair use)", "Deep scan: which database tables anyone can read", "Cancel any time"],
     highlight: false,
   },
 ];
