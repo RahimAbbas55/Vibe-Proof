@@ -18,10 +18,18 @@ export type ClientEvent =
 
 export type EventProps = Record<string, string | number | boolean | null | undefined>;
 
-/** Safe to call anywhere: does nothing on the server or when PostHog isn't configured. */
-export function track(event: ClientEvent, properties: EventProps = {}): void {
+/**
+ * Safe to call anywhere: does nothing on the server or when PostHog isn't configured.
+ * Pass `beforeNavigation` when the page is about to leave (e.g. off to Stripe): the event
+ * is then sent at once with sendBeacon instead of waiting in the batch, which would be lost.
+ */
+export function track(event: ClientEvent, properties: EventProps = {}, options: { beforeNavigation?: boolean } = {}): void {
   if (typeof window === "undefined" || !posthog.__loaded) return;
-  posthog.capture(event, properties);
+  posthog.capture(
+    event,
+    properties,
+    options.beforeNavigation ? { transport: "sendBeacon", send_instantly: true } : undefined,
+  );
 }
 
 export function identify(userId: string, properties: EventProps): void {
