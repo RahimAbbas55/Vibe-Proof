@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { trackServer } from "@/lib/analytics-server";
 import { allowPrivateTargets, publicEnv } from "@/lib/env";
 import { getViewer } from "@/lib/entitlements";
 import { ScanError } from "@/lib/scanner";
@@ -46,6 +47,7 @@ export async function addSiteAction(_prev: SiteActionState, formData: FormData):
 
   const result = await addSite(auth.userId, url, { isDemo });
   if ("error" in result) return { error: `You can add up to ${MAX_SITES} sites. Remove one first.` };
+  await trackServer(auth.userId, "deep_scan_site_added", { demo: isDemo });
   refresh();
   return { ok: true };
 }
@@ -64,6 +66,7 @@ export async function verifySiteAction(_prev: SiteActionState, formData: FormDat
     };
   }
   await markSiteVerified(auth.userId, site.id);
+  await trackServer(auth.userId, "deep_scan_site_verified");
   refresh();
   return { ok: true, message: "Verified. You can run the deep check now." };
 }
@@ -84,6 +87,13 @@ export async function runDeepCheckAction(_prev: SiteActionState, formData: FormD
       apiBaseOverride: site.isDemo ? new URL("/demo/leaky-app/supabase", publicEnv.appUrl).toString().replace(/\/$/, "") : undefined,
     });
     await saveDeepCheck(auth.userId, site.id, result);
+    await trackServer(auth.userId, "deep_scan_completed", {
+      demo: site.isDemo,
+      status: result.status,
+      tables: result.tables.length,
+      readable: result.tables.filter((t) => t.access === "readable").length,
+      critical: result.findings.filter((f) => f.severity === "critical").length,
+    });
   } catch (err) {
     if (err instanceof ScanError) return { error: err.message };
     console.error("deep check failed", err);
