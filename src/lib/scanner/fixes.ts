@@ -232,6 +232,15 @@ const STATIC_FIXES: Record<string, Fix> = {
     ],
     aiPrompt: "My app uses Supabase from the browser. Write a SQL migration that enables Row Level Security on every table in the public schema and adds policies so each user can only select, insert, update and delete their own rows (based on auth.uid()). Point out any table that needs to be public and explain the policy you chose for it.",
   },
+  "database.schema_public": {
+    summary: "Stop anonymous visitors from listing your tables and columns.",
+    steps: [
+      "Supabase dashboard → Project Settings → Data API: remove schemas you don't query from the browser from 'Exposed schemas'.",
+      "Revoke access to tables the browser never needs: revoke all on public.<table> from anon;",
+      "Keep server-only tables in a separate schema that isn't exposed through the API.",
+    ],
+    aiPrompt: "My Supabase project's API schema is publicly listable with the anon key. Help me reduce what's exposed: move server-only tables to a private schema that isn't in the Data API's exposed schemas, and revoke anon access to tables the browser doesn't query. List which of my tables need to stay exposed and why.",
+  },
   "platform.firebase_detected": {
     summary: "Lock down your Firebase Security Rules.",
     steps: [
@@ -243,9 +252,38 @@ const STATIC_FIXES: Record<string, Fix> = {
   },
 };
 
+/** Table name from a deep-check location like https://ref.supabase.co/rest/v1/tasks. */
+function tableFromLocation(locations: string[]): string {
+  const name = locations[0]?.split("/rest/v1/")[1] ?? "";
+  return /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(name) ? name : "your_table";
+}
+
+function tableFix(ctx: FixContext): Fix {
+  const table = tableFromLocation(ctx.locations);
+  const sql = [
+    `alter table public.${table} enable row level security;`,
+    ``,
+    `-- Then allow each signed-in user to read only their own rows (adjust user_id to your column):`,
+    `create policy "Users read their own ${table}" on public.${table}`,
+    `  for select to authenticated using ((select auth.uid()) = user_id);`,
+  ].join("\n");
+  return {
+    summary: `Turn on Row Level Security for "${table}" and only let users read their own rows.`,
+    steps: [
+      `Supabase dashboard → Table Editor → ${table}: if it says "RLS disabled", enable it. With RLS on and no policies, nobody can read it through the API.`,
+      `If RLS is already on, open Authentication → Policies and remove any policy on ${table} that uses "true" for the anon or public role.`,
+      `Add the policies your app needs, for example:\n${sql}`,
+      "If the table really is meant to be public, make sure it has no personal or secret columns, and move those to a separate private table.",
+      "Run the deep check again to confirm the table is no longer readable.",
+    ],
+    aiPrompt: `My Supabase table public.${table} can be read by anyone using the public anon key. Write a SQL migration that enables Row Level Security on it and adds policies so signed-in users can only select, insert, update and delete their own rows (based on auth.uid() and the table's owner column). If some rows must stay public, add a narrow read-only policy for just those and explain why.`,
+  };
+}
+
 /** Returns the fix guide for a finding. Every rule the scanner emits has one. */
 export function getFix(ctx: FixContext): Fix {
   if (ctx.ruleId.startsWith("secret.")) return secretFix(ctx);
+  if (ctx.ruleId === "database.table_readable") return tableFix(ctx);
   return (
     STATIC_FIXES[ctx.ruleId] ?? {
       summary: "Review this issue and fix it in your app's configuration.",
