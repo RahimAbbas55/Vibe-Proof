@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, CircleCheck, Database, Sparkles } from "lucide-react";
 import { FindingCard } from "@/components/finding-card";
 import { SEVERITY_STYLE } from "@/lib/severity";
 import { PaywallCard } from "@/components/paywall-card";
@@ -130,6 +130,26 @@ async function Report({
 
       {!report.unlocked && locked.length > 0 && (
         <PaywallCard scanId={report.id} lockedCount={locked.length} criticalCount={report.counts.critical} />
+      )}
+
+      {report.stack.includes("Supabase") && (
+        <Link
+          href="/sites"
+          className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-5 py-4 text-sm hover:bg-emerald-500/10"
+        >
+          <Database className="size-5 shrink-0 text-emerald-400" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">This app uses Supabase. Can strangers read your tables?</span>
+            <span className="block text-muted-foreground">
+              {viewer?.isPro
+                ? "Run the deep database check on this site."
+                : "The deep database check (Pro) tries every table the way an attacker would."}
+            </span>
+          </span>
+          <span className="text-muted-foreground" aria-hidden>
+            →
+          </span>
+        </Link>
       )}
 
       <section aria-labelledby="findings-heading" className="space-y-3">
