@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CircleCheck, Database, Sparkles } from "lucide-react";
+import { TrackEvent } from "@/components/analytics";
 import { FindingCard } from "@/components/finding-card";
 import { SEVERITY_STYLE } from "@/lib/severity";
 import { PaywallCard } from "@/components/paywall-card";
@@ -83,6 +84,25 @@ async function Report({
 
   return (
     <div className="space-y-8">
+      <TrackEvent
+        event="report_viewed"
+        properties={{
+          unlocked: report.unlocked,
+          demo: report.isDemo,
+          score: report.score,
+          grade: report.grade,
+          critical: report.counts.critical,
+          findings: report.findings.length,
+          supabase: report.stack.includes("Supabase"),
+          own_report: !!viewer && viewer.userId === report.ownerId,
+        }}
+      />
+      {!report.unlocked && locked.length > 0 && (
+        <TrackEvent
+          event="paywall_viewed"
+          properties={{ placement: "report", locked: locked.length, critical: report.counts.critical, demo: report.isDemo }}
+        />
+      )}
       {sessionId && report.unlocked && (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
           <CircleCheck className="size-4" aria-hidden />
