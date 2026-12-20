@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CircleCheck, Database, Globe, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { TrackEvent } from "@/components/analytics";
 import { AppPage, DotCard, PageHeader, StatusRow } from "@/components/blocks";
 import { FindingCard } from "@/components/finding-card";
 import { AddSiteForm, CopyText, DeepCheckButton, RemoveSiteButton, VerifyButton } from "@/components/site-forms";
@@ -152,6 +153,7 @@ async function SitesContent() {
   if (!viewer.isPro) {
     return (
       <div className="grid gap-6 xl:grid-cols-2">
+        <TrackEvent event="paywall_viewed" properties={{ placement: "deep_scan" }} />
         <DotCard>
           <p className="flex items-center gap-2 text-sm font-medium text-emerald-400">
             <Lock className="size-4" aria-hidden />
@@ -162,7 +164,7 @@ async function SitesContent() {
             The basic scan tells you your app uses Supabase. The deep scan goes further: it finds every table your app
             exposes, tries to read each one the way a stranger would, and gives you the SQL to fix it.
           </p>
-          <form action="/api/checkout" method="post" className="mt-6">
+          <form action="/api/checkout" method="post" className="mt-6" data-placement="deep_scan_upsell">
             <input type="hidden" name="plan" value="pro" />
             <button
               type="submit"
