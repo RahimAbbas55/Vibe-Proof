@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
+import { resetAnalytics, track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 export interface SidebarUser {
@@ -63,7 +64,10 @@ function NavLink({
   return (
     <Link
       href={item.href}
-      onClick={onNavigate}
+      onClick={() => {
+        if (locked) track("locked_feature_clicked", { feature: item.href.slice(1), placement: "sidebar" });
+        onNavigate?.();
+      }}
       aria-current={active ? "page" : undefined}
       className={cn(
         "group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors",
@@ -160,7 +164,7 @@ function SidebarBody({ user, pathname, onNavigate }: { user: SidebarUser; pathna
         <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 p-4 text-emerald-950">
           <p className="font-semibold">Unlock Pro</p>
           <p className="mt-1 text-xs text-emerald-950/80">Deep scan, every report unlocked and unlimited scans.</p>
-          <form action="/api/checkout" method="post" className="mt-3">
+          <form action="/api/checkout" method="post" className="mt-3" data-placement="sidebar">
             <input type="hidden" name="plan" value="pro" />
             <button
               type="submit"
@@ -172,7 +176,7 @@ function SidebarBody({ user, pathname, onNavigate }: { user: SidebarUser; pathna
         </div>
       )}
 
-      <form action={signOut}>
+      <form action={signOut} onSubmit={() => resetAnalytics()}>
         <button
           type="submit"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"
