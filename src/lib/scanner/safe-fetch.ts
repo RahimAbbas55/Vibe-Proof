@@ -162,6 +162,8 @@ export interface SafeFetchOptions extends UrlOptions {
   timeoutMs?: number;
   /** Default 5. Set to 0 to return the first response as-is. */
   maxRedirects?: number;
+  /** Extra request headers. Only sent with maxRedirects 0, so they can't follow a redirect to another host. */
+  headers?: Record<string, string>;
 }
 
 async function readBody(
@@ -208,6 +210,9 @@ function toScanError(err: unknown, url: string): ScanError {
 /** Fetches a URL with SSRF protection, manual redirects, a body cap and a timeout. */
 export async function safeFetch(input: string | URL, options: SafeFetchOptions = {}): Promise<FetchedResource> {
   const { maxBytes = 2 * 1024 * 1024, timeoutMs = 10_000, maxRedirects = 5, allowPrivate = false } = options;
+  if (options.headers && maxRedirects > 0) {
+    throw new Error("safeFetch: custom headers require maxRedirects: 0");
+  }
   const dispatcher: Dispatcher = allowPrivate ? openAgent : guardedAgent;
   const signal = AbortSignal.timeout(timeoutMs);
 
@@ -224,6 +229,7 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
         headers: {
           "user-agent": USER_AGENT,
           accept: "text/html,application/xhtml+xml,application/javascript,*/*;q=0.8",
+          ...options.headers,
         },
       });
 
