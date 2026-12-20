@@ -37,7 +37,7 @@ export function PaywallCard({ scanId, lockedCount, criticalCount }: { scanId: st
       </ul>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <form action="/api/checkout" method="post" className="flex-1">
+        <form action="/api/checkout" method="post" className="flex-1" data-placement="report_paywall">
           <input type="hidden" name="plan" value="report" />
           <input type="hidden" name="scanId" value={scanId} />
           <button
@@ -47,7 +47,7 @@ export function PaywallCard({ scanId, lockedCount, criticalCount }: { scanId: st
             Unlock this report · $9
           </button>
         </form>
-        <form action="/api/checkout" method="post" className="flex-1">
+        <form action="/api/checkout" method="post" className="flex-1" data-placement="report_paywall">
           <input type="hidden" name="plan" value="pro" />
           <input type="hidden" name="scanId" value={scanId} />
           <button
