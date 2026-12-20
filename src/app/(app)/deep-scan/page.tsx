@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { CircleCheck, Database, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CircleCheck, Database, Globe, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { AppPage, DotCard, PageHeader, StatusRow } from "@/components/blocks";
 import { FindingCard } from "@/components/finding-card";
 import { AddSiteForm, CopyText, DeepCheckButton, RemoveSiteButton, VerifyButton } from "@/components/site-forms";
 import { getViewer } from "@/lib/entitlements";
@@ -10,7 +11,7 @@ import { getFix } from "@/lib/scanner/fixes";
 import type { ReportFinding } from "@/lib/scans";
 import { listSites, VERIFICATION_FILE, VERIFICATION_META, type Site } from "@/lib/sites";
 
-export const metadata: Metadata = { title: "Deep database check", robots: { index: false } };
+export const metadata: Metadata = { title: "Deep scan", robots: { index: false } };
 
 const dateTime = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -146,30 +147,38 @@ function SiteCard({ site }: { site: Site }) {
 
 async function SitesContent() {
   const viewer = await getViewer();
-  if (!viewer) redirect("/login?next=/sites");
+  if (!viewer) redirect("/login?next=/deep-scan");
 
   if (!viewer.isPro) {
     return (
-      <section className="rounded-xl border border-border/60 bg-card/40 p-6">
-        <div className="flex items-center gap-2 text-sm font-medium text-emerald-400">
-          <Lock className="size-4" aria-hidden />
-          Pro feature
-        </div>
-        <h2 className="mt-2 text-xl font-semibold">See which of your tables anyone can download</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The quick scan tells you your app uses Supabase. The deep check goes further: it finds every table your app
-          exposes and tries to read each one the way a stranger would, then tells you exactly which policies to fix.
-        </p>
-        <form action="/api/checkout" method="post" className="mt-4">
-          <input type="hidden" name="plan" value="pro" />
-          <button
-            type="submit"
-            className="h-9 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-emerald-950 hover:bg-emerald-400"
-          >
-            Go Pro · $19/month
-          </button>
-        </form>
-      </section>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <DotCard>
+          <p className="flex items-center gap-2 text-sm font-medium text-emerald-400">
+            <Lock className="size-4" aria-hidden />
+            Pro feature
+          </p>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight">See which of your tables anyone can download</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            The basic scan tells you your app uses Supabase. The deep scan goes further: it finds every table your app
+            exposes, tries to read each one the way a stranger would, and gives you the SQL to fix it.
+          </p>
+          <form action="/api/checkout" method="post" className="mt-6">
+            <input type="hidden" name="plan" value="pro" />
+            <button
+              type="submit"
+              className="rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400"
+            >
+              Go Pro · $19/month
+            </button>
+          </form>
+        </DotCard>
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">How it works</h2>
+          <StatusRow icon={Globe} title="Add your site" subtitle="The page that loads your app" status="locked" />
+          <StatusRow icon={ShieldCheck} title="Prove it's yours" subtitle="Paste one meta tag, press Verify" status="locked" />
+          <StatusRow icon={Database} title="Run the deep scan" subtitle="Every table, rows exposed, SQL fix" status="locked" />
+        </section>
+      </div>
     );
   }
 
@@ -195,19 +204,17 @@ async function SitesContent() {
   );
 }
 
-export default function SitesPage() {
+export default function DeepScanPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-10">
-      <div className="mb-6">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Database className="size-4" aria-hidden />
-          Pro
-        </div>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Deep database check</h1>
-      </div>
-      <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-muted/40" />}>
+    <AppPage>
+      <PageHeader
+        eyebrow="Pro tool"
+        title="Deep scan"
+        description="Find out which of your Supabase tables a stranger can download, using only the public key in your app."
+      />
+      <Suspense fallback={<div className="h-48 animate-pulse rounded-3xl bg-muted/40" />}>
         <SitesContent />
       </Suspense>
-    </main>
+    </AppPage>
   );
 }
