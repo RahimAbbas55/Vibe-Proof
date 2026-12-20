@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { trackServer } from "@/lib/analytics-server";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
 import { MAX_PASSWORD_LENGTH, passwordProblem } from "@/lib/password";
@@ -54,6 +55,10 @@ export async function authenticate(_prev: AuthState, formData: FormData): Promis
     if (problem) return { error: problem };
     const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) return { error: friendly(error.message) };
+    if (data.user) {
+      const next = String(formData.get("next") ?? "");
+      await trackServer(data.user.id, "signed_up", { during_checkout: next.startsWith("/api/checkout") });
+    }
     if (!data.session) return { error: "Check your inbox to confirm your email, then sign in." };
   } else {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
