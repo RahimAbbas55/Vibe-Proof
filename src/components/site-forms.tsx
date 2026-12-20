@@ -8,7 +8,7 @@ import {
   runDeepCheckAction,
   verifySiteAction,
   type SiteActionState,
-} from "@/app/sites/actions";
+} from "@/app/(app)/deep-scan/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
