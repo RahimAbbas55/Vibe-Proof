@@ -3,14 +3,15 @@ import { z } from "zod";
 import { allowPrivateTargets } from "@/lib/env";
 import { runScan, ScanError } from "@/lib/scanner";
 import { normalizeUrl } from "@/lib/scanner/safe-fetch";
+import { getViewer } from "@/lib/entitlements";
 import { countRecentScans, hashIp, saveScan } from "@/lib/scans";
-import { getCurrentUser } from "@/lib/supabase/server";
 
 /** A scan fetches up to 60 scripts within a 25 s budget; leave headroom. */
 export const maxDuration = 60;
 
-/** Free scans per IP per hour. The demo doesn't count. */
-const HOURLY_LIMIT = 10;
+/** Scans per hour. Free is counted per IP; Pro per account, with a fair-use cap so one account can't hammer sites. The demo doesn't count. */
+const FREE_HOURLY_LIMIT = 10;
+const PRO_HOURLY_LIMIT = 100;
 
 const Body = z.union([
   z.object({ demo: z.literal(true) }),
@@ -58,20 +59,28 @@ export async function POST(request: NextRequest) {
     const ip = clientIp(request);
     const ipHash = ip ? hashIp(ip) : null;
 
-    if (!isDemo && ipHash) {
-      const recent = await countRecentScans(ipHash, 60);
-      if (recent >= HOURLY_LIMIT) {
+    const viewer = await getViewer();
+
+    if (!isDemo && viewer?.isPro) {
+      if ((await countRecentScans({ userId: viewer.userId }, 60)) >= PRO_HOURLY_LIMIT) {
         return error(
           429,
           "rate_limited",
-          "You've hit the free limit of 10 scans an hour. Try again later, or go Pro for unlimited scans.",
+          `You've run ${PRO_HOURLY_LIMIT} scans in the last hour, the Pro fair-use limit. Try again in a little while.`,
+        );
+      }
+    } else if (!isDemo && ipHash) {
+      if ((await countRecentScans({ ipHash }, 60)) >= FREE_HOURLY_LIMIT) {
+        return error(
+          429,
+          "rate_limited",
+          `You've hit the free limit of ${FREE_HOURLY_LIMIT} scans an hour. Try again later, or go Pro for unlimited scans.`,
         );
       }
     }
 
-    const user = await getCurrentUser();
     const result = await runScan(target, { allowPrivate: allowPrivateTargets });
-    const id = await saveScan(result, { userId: user?.id ?? null, ipHash, isDemo });
+    const id = await saveScan(result, { userId: viewer?.userId ?? null, ipHash, isDemo });
     return NextResponse.json({ id, score: result.score, grade: result.grade });
   } catch (err) {
     if (err instanceof ScanError) return error(422, err.code, err.message);
