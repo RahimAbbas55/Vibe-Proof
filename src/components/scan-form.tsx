@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { track } from "@/lib/analytics";
 
 const STAGES = [
   "Loading your page",
@@ -52,6 +53,9 @@ export function ScanForm() {
     inFlight.current?.abort();
     const controller = new AbortController();
     inFlight.current = controller;
+    const isDemo = "demo" in body;
+    const placement = window.location.pathname === "/" ? "landing" : window.location.pathname.slice(1);
+    track("scan_started", { demo: isDemo, placement });
     setRunning(true);
     setError(null);
     try {
@@ -61,13 +65,20 @@ export function ScanForm() {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
-      const data = (await res.json()) as { id?: string; error?: { message: string } };
+      const data = (await res.json()) as {
+        id?: string;
+        score?: number;
+        grade?: string;
+        error?: { code?: string; message: string };
+      };
       if (!res.ok || !data.id) {
+        track("scan_failed", { demo: isDemo, placement, code: data.error?.code ?? `http_${res.status}` });
         setError(data.error?.message ?? "Something went wrong. Please try again.");
         setRunning(false);
         return;
       }
       if (controller.signal.aborted) return;
+      track("scan_completed", { demo: isDemo, placement, score: data.score, grade: data.grade });
       router.push(`/scan/${data.id}`);
     } catch {
       if (controller.signal.aborted) return; // the user left the page
