@@ -11,9 +11,11 @@ import { PasswordStrength } from "@/components/password-strength";
 
 export function LoginForm() {
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/account";
+  const next = searchParams.get("next") ?? "/dashboard";
   const buying = next.startsWith("/api/checkout");
-  const [mode, setMode] = useState<"signin" | "signup">(buying ? "signup" : "signin");
+  const [mode, setMode] = useState<"signin" | "signup">(
+    buying || searchParams.get("mode") === "signup" ? "signup" : "signin",
+  );
   // Controlled, so the email survives React's form reset after a failed attempt.
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
