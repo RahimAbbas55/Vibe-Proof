@@ -5,6 +5,7 @@ import { Check, Copy, Lock } from "lucide-react";
 import type { ReportFinding } from "@/lib/scans";
 import type { Severity } from "@/lib/scanner/types";
 import { SEVERITY_STYLE } from "@/lib/severity";
+import { track } from "@/lib/analytics";
 
 function SeverityBadge({ severity }: { severity: Severity }) {
   const style = SEVERITY_STYLE[severity];
@@ -15,13 +16,14 @@ function SeverityBadge({ severity }: { severity: Severity }) {
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, ruleId }: { text: string; ruleId: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
+        track("fix_prompt_copied", { rule: ruleId });
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }}
@@ -89,7 +91,7 @@ export function FindingCard({ finding }: { finding: ReportFinding }) {
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-emerald-300">Prompt for Cursor, Lovable or Claude Code</p>
-              <CopyButton text={finding.fix.aiPrompt} />
+              <CopyButton text={finding.fix.aiPrompt} ruleId={finding.ruleId} />
             </div>
             <pre className="mt-2 font-mono text-xs whitespace-pre-wrap text-muted-foreground">{finding.fix.aiPrompt}</pre>
           </div>
