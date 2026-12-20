@@ -12,7 +12,7 @@ export type ResetRequestState = { error: string } | { sent: true } | undefined;
 /** Only same-site relative paths, so `next` can't send users to another site. */
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/account";
+  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/dashboard";
 }
 
 const Credentials = z.object({
