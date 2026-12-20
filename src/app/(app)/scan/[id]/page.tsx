@@ -134,7 +134,7 @@ async function Report({
 
       {report.stack.includes("Supabase") && (
         <Link
-          href="/sites"
+          href="/deep-scan"
           className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-5 py-4 text-sm hover:bg-emerald-500/10"
         >
           <Database className="size-5 shrink-0 text-emerald-400" aria-hidden />
@@ -177,7 +177,7 @@ function ReportSkeleton() {
 export default function ScanPage({ params, searchParams }: PageProps<"/scan/[id]">) {
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10">
-      <Link href="/" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/scan" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden />
         Scan another app
       </Link>
