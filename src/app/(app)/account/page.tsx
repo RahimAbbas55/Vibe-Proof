@@ -59,7 +59,7 @@ async function AccountContent({ searchParams }: { searchParams: Promise<Record<s
           )}
           <div className="mt-6 flex flex-wrap gap-3">
             {!viewer.isPro && (
-              <form action="/api/checkout" method="post">
+              <form action="/api/checkout" method="post" data-placement="plan_page">
                 <input type="hidden" name="plan" value="pro" />
                 <button
                   type="submit"
