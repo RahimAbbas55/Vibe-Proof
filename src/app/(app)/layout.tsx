@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
+import { IdentifyUser } from "@/components/analytics";
 import { AppSidebar } from "@/components/app-sidebar";
 import { getViewer } from "@/lib/entitlements";
 import { countUserScans } from "@/lib/scans";
@@ -52,6 +53,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-1 flex-col md:flex-row">
+      <IdentifyUser userId={viewer.userId} plan={viewer.isPro ? "pro" : "free"} />
       <AppSidebar user={{ email: viewer.email, isPro: viewer.isPro, planNote, reportCount }} />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
