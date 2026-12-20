@@ -33,7 +33,23 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+
+  // Signed-in users skip the marketing page and sign-in screen and land on their dashboard.
+  const path = request.nextUrl.pathname;
+  if (data?.claims && (path === "/" || path === "/login")) {
+    const next = request.nextUrl.searchParams.get("next");
+    const safeNext = path === "/login" && next && /^\/(?![/\\])/.test(next) ? next : "/dashboard";
+    const redirect = NextResponse.redirect(new URL(safeNext, request.url));
+    // Keep any refreshed session cookies and no-cache headers set above.
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    response.headers.forEach((value, key) => {
+      if (key.toLowerCase() === "cache-control" || key.toLowerCase() === "expires" || key.toLowerCase() === "pragma") {
+        redirect.headers.set(key, value);
+      }
+    });
+    return redirect;
+  }
 
   return response;
 }
