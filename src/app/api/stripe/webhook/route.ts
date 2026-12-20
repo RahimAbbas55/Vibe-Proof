@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
+import { trackServer } from "@/lib/analytics-server";
 import { fulfillCheckoutSession, syncSubscription } from "@/lib/billing";
 import { serverEnv } from "@/lib/env";
 import { stripe } from "@/lib/stripe";
@@ -36,11 +37,13 @@ export async function POST(request: NextRequest) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded":
         await fulfillCheckoutSession(event.data.object);
+        await trackPurchase(event.data.object);
         break;
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
         await syncSubscription(event.data.object);
+        await trackSubscriptionChange(event);
         break;
       case "invoice.payment_failed":
         // Access follows the subscription status (past_due → canceled), which
@@ -57,4 +60,41 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ received: true });
+}
+
+/**
+ * Funnel analytics. Sent here because the event id was just recorded, so a retried
+ * webhook never counts a payment twice.
+ */
+async function trackPurchase(session: Stripe.Checkout.Session): Promise<void> {
+  const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
+  if (session.status !== "complete" || !paid) return;
+  await trackServer(session.metadata?.userId || session.id, "purchase_completed", {
+    plan: session.metadata?.kind === "pro" ? "pro" : "report",
+    amount: (session.amount_total ?? 0) / 100,
+    currency: session.currency ?? null,
+    livemode: session.livemode,
+  });
+}
+
+async function trackSubscriptionChange(event: Stripe.Event): Promise<void> {
+  if (event.type !== "customer.subscription.updated" && event.type !== "customer.subscription.deleted") return;
+  const subscription = event.data.object as Stripe.Subscription;
+  const userId = subscription.metadata?.userId;
+  if (!userId) return;
+
+  if (event.type === "customer.subscription.deleted") {
+    await trackServer(userId, "subscription_ended", { status: subscription.status });
+    return;
+  }
+  // Only when cancellation was just switched on, not on every later update.
+  const previous = (event.data.previous_attributes ?? {}) as Partial<Stripe.Subscription>;
+  const cancelling = subscription.cancel_at_period_end || subscription.cancel_at !== null;
+  const wasCancelling = previous.cancel_at_period_end === true || (previous.cancel_at ?? null) !== null;
+  const changed = "cancel_at_period_end" in previous || "cancel_at" in previous;
+  if (cancelling && changed && !wasCancelling) {
+    await trackServer(userId, "subscription_cancel_scheduled", {
+      ends_at: subscription.cancel_at ? new Date(subscription.cancel_at * 1000).toISOString() : null,
+    });
+  }
 }
