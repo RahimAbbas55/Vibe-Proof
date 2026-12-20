@@ -93,7 +93,7 @@ async function Dashboard() {
             )}
           </div>
           <div className="mt-4 space-y-3">
-            <StatusRow icon={ScanSearch} title="Security scans" subtitle={viewer.isPro ? "Unlimited" : "10 an hour"} status="done" />
+            <StatusRow icon={ScanSearch} title="Security scans" subtitle={viewer.isPro ? "Unlimited (fair use)" : "10 an hour"} status="done" />
             <StatusRow icon={KeyRound} title="Score and every issue" subtitle="Ranked by severity" status="done" />
             <StatusRow
               icon={Wand2}
