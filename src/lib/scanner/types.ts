@@ -9,7 +9,8 @@ export type FindingCategory =
   | "cookies"
   | "transport"
   | "exposure"
-  | "platform";
+  | "platform"
+  | "database";
 
 export interface Finding {
   /** Unique within one scan, e.g. "secret.stripe_live_secret:0". */
