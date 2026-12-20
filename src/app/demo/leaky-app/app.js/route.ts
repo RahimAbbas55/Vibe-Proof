@@ -20,6 +20,22 @@ const env = {
   VITE_OPENAI_API_KEY: "${keys.openaiKey}",
 };
 
+const supabase = window.supabase.createClient(env.VITE_SUPABASE_URL, window.__TASKPILOT_CONFIG__.supabaseAnonKey);
+
+export async function loadTasks() {
+  const { data } = await supabase.from("tasks").select("*").order("due_date");
+  return data;
+}
+
+export async function loadProfile(id) {
+  const { data } = await supabase.from("profiles").select("*").eq("id", id).single();
+  return data;
+}
+
+export function avatarUrl(path) {
+  return supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+}
+
 export async function suggestTasks(notes) {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
