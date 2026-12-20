@@ -69,6 +69,16 @@ stripe listen --events checkout.session.completed,checkout.session.async_payment
 
 Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC. In Supabase, turn off **Authentication → Email → Confirm email** so sign-up goes straight to checkout. In Stripe, save the **customer portal** settings once so Manage billing works. For password reset links, add `<your app URL>/auth/callback` under Supabase **Authentication → URL Configuration → Redirect URLs**.
 
+## Deploy (Vercel)
+
+1. Import the GitHub repo in Vercel. The defaults (Next.js, `npm run build`) are right.
+2. Add every variable from `.env.example`, with `NEXT_PUBLIC_APP_URL` set to the production URL (e.g. `https://vibeproof.vercel.app`).
+3. In Stripe (test mode), add a webhook endpoint at `<app URL>/api/stripe/webhook` for the same six events as the `stripe listen` command above, and put its signing secret in `STRIPE_WEBHOOK_SECRET`. It is not the same secret as `stripe listen` prints.
+4. In Supabase **Authentication → URL Configuration**, set the Site URL to the app URL and add `<app URL>/auth/callback` to Redirect URLs.
+5. Redeploy so the variables take effect.
+
+Scanning private and local addresses is switched on only in development, so the live scanner can't be pointed at internal networks.
+
 ## Scripts
 
 | Command | What it does |
