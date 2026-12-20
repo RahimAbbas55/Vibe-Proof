@@ -5,7 +5,15 @@ import { detectPlatform } from "./detectors/platform";
 import { detectSecrets } from "./detectors/secrets";
 import { normalizeUrl, safeFetch } from "./safe-fetch";
 import { computeScore } from "./score";
-import { SEVERITIES, ScanError, type Finding, type RawFinding, type ScanResult, type SourceFile } from "./types";
+import {
+  SEVERITIES,
+  ScanError,
+  type FetchedResource,
+  type Finding,
+  type RawFinding,
+  type ScanResult,
+  type SourceFile,
+} from "./types";
 
 export { ScanError } from "./types";
 export type { Finding, ScanResult, Severity } from "./types";
@@ -135,18 +143,34 @@ async function checkHttpsRedirect(finalUrl: string, allowPrivate: boolean): Prom
   }
 }
 
+export interface CollectedSources {
+  requestedUrl: string;
+  page: FetchedResource;
+  finalUrl: string;
+  pageTitle: string | null;
+  /** The page, its inline scripts and same-site JavaScript bundles. */
+  files: SourceFile[];
+  scriptsScanned: number;
+  scriptBytes: number;
+  truncated: boolean;
+}
+
 /**
- * Scans a live web app: the page, its JavaScript bundles and its HTTP setup.
+ * Fetches a page and every same-site script it loads, following code-split chunks.
  * Throws ScanError (with a user-friendly message) for expected failures.
  */
-export async function runScan(input: string, options: ScanOptions = {}): Promise<ScanResult> {
-  const { allowPrivate = false, onProgress } = options;
-  const startedAt = Date.now();
-  const deadline = startedAt + LIMITS.deadlineMs;
+export async function collectSources(
+  input: string,
+  options: {
+    allowPrivate?: boolean;
+    deadline?: number;
+    /** Called once the page is in, before scripts are fetched. */
+    onPageFetched?: (finalUrl: string) => void;
+  } = {},
+): Promise<CollectedSources> {
+  const { allowPrivate = false, deadline = Date.now() + LIMITS.deadlineMs } = options;
   const requestedUrl = normalizeUrl(input, { allowPrivate }).toString();
 
-  // 1. The page itself
-  onProgress?.("fetching_page");
   const page = await safeFetch(requestedUrl, { allowPrivate, maxBytes: LIMITS.pageBytes, timeoutMs: 12_000 });
   if (page.status === 401 || page.status === 403) {
     throw new ScanError(
@@ -164,7 +188,6 @@ export async function runScan(input: string, options: ScanOptions = {}): Promise
 
   const finalUrl = page.url;
   const finalHost = new URL(finalUrl).hostname;
-  const isHttps = finalUrl.startsWith("https://");
   const $ = cheerio.load(page.body);
   const pageTitle = $("title").first().text().trim() || null;
 
@@ -174,10 +197,7 @@ export async function runScan(input: string, options: ScanOptions = {}): Promise
     if (content && content.trim()) files.push({ url: finalUrl, kind: "inline-script", content });
   });
 
-  // 2. JavaScript bundles, following code-split chunks breadth-first
-  onProgress?.("scanning_scripts");
-  const httpsCheck = checkHttpsRedirect(finalUrl, allowPrivate);
-
+  options.onPageFetched?.(finalUrl);
   const seen = new Set<string>();
   let queue = collectScriptUrls($, finalUrl);
   let scriptBytes = 0;
@@ -222,6 +242,34 @@ export async function runScan(input: string, options: ScanOptions = {}): Promise
       }
     });
   }
+
+  return { requestedUrl, page, finalUrl, pageTitle, files, scriptsScanned, scriptBytes, truncated };
+}
+
+/**
+ * Scans a live web app: the page, its JavaScript bundles and its HTTP setup.
+ * Throws ScanError (with a user-friendly message) for expected failures.
+ */
+export async function runScan(input: string, options: ScanOptions = {}): Promise<ScanResult> {
+  const { allowPrivate = false, onProgress } = options;
+  const startedAt = Date.now();
+  const deadline = startedAt + LIMITS.deadlineMs;
+
+  // 1. The page itself, then 2. its JavaScript bundles
+  onProgress?.("fetching_page");
+  let httpsCheck: Promise<boolean | null> = Promise.resolve(null);
+  const sources = await collectSources(input, {
+    allowPrivate,
+    deadline,
+    // Start the HTTPS check alongside the script downloads.
+    onPageFetched: (url) => {
+      onProgress?.("scanning_scripts");
+      httpsCheck = checkHttpsRedirect(url, allowPrivate);
+    },
+  });
+  const { requestedUrl, page, finalUrl, pageTitle, files, scriptsScanned, scriptBytes, truncated } = sources;
+  const finalHost = new URL(finalUrl).hostname;
+  const isHttps = finalUrl.startsWith("https://");
 
   // 3. Run every detector
   onProgress?.("checking_https");
