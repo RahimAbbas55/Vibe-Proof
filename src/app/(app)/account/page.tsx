@@ -84,7 +84,7 @@ async function AccountContent({ searchParams }: { searchParams: Promise<Record<s
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">{viewer.isPro ? "Included in Pro" : "Pro unlocks"}</h2>
-          <StatusRow icon={ScanSearch} title="Unlimited scans" subtitle="No hourly limit" status={viewer.isPro ? "done" : "locked"} />
+          <StatusRow icon={ScanSearch} title="Unlimited scans" subtitle="Fair use, up to 100 an hour" status={viewer.isPro ? "done" : "locked"} />
           <StatusRow icon={Wand2} title="Every report unlocked" subtitle="Evidence, fixes and AI prompts" status={viewer.isPro ? "done" : "locked"} />
           <StatusRow
             icon={Database}
