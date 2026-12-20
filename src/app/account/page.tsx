@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, Database } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
 import { fulfillCheckoutSessionById } from "@/lib/billing";
 import { getViewer } from "@/lib/entitlements";
@@ -84,6 +84,24 @@ async function AccountContent({ searchParams }: { searchParams: Promise<Record<s
           </div>
         </div>
       </section>
+
+      <Link
+        href="/sites"
+        className="flex items-center gap-4 rounded-xl border border-border/60 bg-card/40 p-5 hover:bg-muted/40"
+      >
+        <Database className="size-5 shrink-0 text-emerald-400" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Deep database check</span>
+          <span className="block text-sm text-muted-foreground">
+            {viewer.isPro
+              ? "Verify a site you own and see which of its Supabase tables anyone can read."
+              : "Pro: see which of your Supabase tables anyone can read."}
+          </span>
+        </span>
+        <span className="text-sm text-muted-foreground" aria-hidden>
+          →
+        </span>
+      </Link>
 
       <section aria-labelledby="scans-heading">
         <h2 id="scans-heading" className="text-lg font-semibold">
