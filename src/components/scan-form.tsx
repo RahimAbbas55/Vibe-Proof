@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,8 +34,24 @@ export function ScanForm() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stage = useStage(running);
+  const inFlight = useRef<AbortController | null>(null);
+
+  // Next.js keeps this page alive (hidden) after navigating away, state included.
+  // Reset when it's hidden, so coming back shows the form rather than a stale
+  // progress list, and stop a scan the user walked away from from redirecting them later.
+  useLayoutEffect(() => {
+    return () => {
+      inFlight.current?.abort();
+      inFlight.current = null;
+      setRunning(false);
+      setError(null);
+    };
+  }, []);
 
   async function scan(body: { url: string } | { demo: true }) {
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
     setRunning(true);
     setError(null);
     try {
@@ -43,6 +59,7 @@ export function ScanForm() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
       const data = (await res.json()) as { id?: string; error?: { message: string } };
       if (!res.ok || !data.id) {
@@ -50,8 +67,10 @@ export function ScanForm() {
         setRunning(false);
         return;
       }
+      if (controller.signal.aborted) return;
       router.push(`/scan/${data.id}`);
     } catch {
+      if (controller.signal.aborted) return; // the user left the page
       setError("We couldn't reach Vibeproof. Check your connection and try again.");
       setRunning(false);
     }
