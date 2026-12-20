@@ -42,12 +42,13 @@ if (key) {
       const action = new URL(form.action, window.location.href).pathname;
       if (action === "/api/checkout") {
         const data = new FormData(form);
-        track("checkout_started", {
-          plan: String(data.get("plan") ?? "report"),
-          placement: form.dataset.placement ?? "unknown",
-        });
+        track(
+          "checkout_started",
+          { plan: String(data.get("plan") ?? "report"), placement: form.dataset.placement ?? "unknown" },
+          { beforeNavigation: true },
+        );
       } else if (action === "/api/portal") {
-        track("billing_portal_opened");
+        track("billing_portal_opened", {}, { beforeNavigation: true });
       }
     },
     { capture: true },
