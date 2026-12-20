@@ -220,3 +220,13 @@ export function toReport(row: ScanRow, unlocked: boolean): ScanReport {
     findings,
   };
 }
+
+/** How many scans the user has run or bought, for the sidebar badge. */
+export async function countUserScans(userId: string): Promise<number> {
+  const { count, error } = await supabaseAdmin()
+    .from("scans")
+    .select("id", { count: "exact", head: true })
+    .or(`user_id.eq.${userId},unlocked_by.eq.${userId}`);
+  if (error) throw new Error(`Failed to count scans: ${error.message}`);
+  return count ?? 0;
+}
