@@ -105,12 +105,14 @@ export async function saveScan(
 }
 
 /** Number of non-demo scans from this IP hash in the last `minutes`. */
-export async function countRecentScans(ipHash: string, minutes: number): Promise<number> {
+/** Real (non-demo) scans in the last `minutes`, by visitor IP (free limit) or by account (Pro fair use). */
+export async function countRecentScans(
+  by: { ipHash: string } | { userId: string },
+  minutes: number,
+): Promise<number> {
   const since = new Date(Date.now() - minutes * 60_000).toISOString();
-  const { count, error } = await supabaseAdmin()
-    .from("scans")
-    .select("id", { count: "exact", head: true })
-    .eq("ip_hash", ipHash)
+  const query = supabaseAdmin().from("scans").select("id", { count: "exact", head: true });
+  const { count, error } = await ("userId" in by ? query.eq("user_id", by.userId) : query.eq("ip_hash", by.ipHash))
     .eq("is_demo", false)
     .gte("created_at", since);
 
